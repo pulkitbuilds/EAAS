@@ -1,3 +1,4 @@
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -9,8 +10,21 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "production"
 
     DATABASE_URL: str = "postgresql+asyncpg://eaas:eaas_secret@postgres:5432/eaas"
-    SYNC_DATABASE_URL: str = "postgresql+psycopg2://eaas:eaas_secret@postgres:5432/eaas"
+    SYNC_DATABASE_URL: str | None = None
     REDIS_URL: str = "redis://redis:6379/0"
+
+    @model_validator(mode="after")
+    def _normalize_db_urls(self) -> "Settings":
+        if self.DATABASE_URL.startswith("postgres://"):
+            self.DATABASE_URL = self.DATABASE_URL.replace("postgres://", "postgresql+asyncpg://", 1)
+        elif self.DATABASE_URL.startswith("postgresql://"):
+            self.DATABASE_URL = self.DATABASE_URL.replace("postgresql://", "postgresql+asyncpg://", 1)
+
+        if not self.SYNC_DATABASE_URL:
+            self.SYNC_DATABASE_URL = self.DATABASE_URL.replace(
+                "postgresql+asyncpg://", "postgresql+psycopg2://", 1
+            )
+        return self
 
     SECRET_KEY: str = "change-me-in-production-32-byte-secret"
     ENCRYPTION_KEY: str = "ZmDfcTF7_60GrrY167zsiPd67pEvs0aGOv2oasOM1Pg="
