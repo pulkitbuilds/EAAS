@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: evalforge-worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: evalforge-worker
+  template:
+    metadata:
+      labels:
+        app: evalforge-worker
+    spec:
+      runtimeClassName: gvisor
+      containers:
+        - name: worker
+          image: evalforge/backend:latest
+          command: ["celery", "-A", "app.orchestrator.celery_app", "worker", "--loglevel=info", "--concurrency=16"]
+          envFrom:
+            - secretRef:
+                name: evalforge-secrets
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: evalforge-worker-scaler
+spec:
+  scaleTargetRef:
+    name: evalforge-worker
+  minReplicaCount: 2
+  maxReplicaCount: 100
+  triggers:
+    - type: redis
+      metadata:
+        address: redis:6379
+        listName: celery
+        listLength: "25"

@@ -1,0 +1,31 @@
+name: LLM Regression & Quality Gate
+
+on:
+  pull_request:
+    paths:
+      - "prompts/**"
+      - "rag_pipeline/**"
+      - "agent/**"
+
+jobs:
+  evalforge-quality-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install EvalForge CLI
+        run: pip install ./sdk
+
+      - name: Execute Evaluation & Enforce Quality Gates
+        env:
+          EAAS_BASE_URL: ${{ secrets.EAAS_BASE_URL }}
+          EAAS_API_KEY: ${{ secrets.EAAS_API_KEY }}
+          EAAS_PROJECT_ID: ${{ vars.EAAS_PROJECT_ID }}
+          EAAS_DATASET_VERSION_ID: ${{ vars.EAAS_GOLDEN_DATASET_VERSION_ID }}
+          EAAS_MODEL_CONFIG_ID: ${{ vars.EAAS_CANDIDATE_MODEL_ID }}
+        run: |
+          eaas-cli run-gate \
+            --evaluators "${{ vars.EAAS_EVALUATOR_IDS }}"
